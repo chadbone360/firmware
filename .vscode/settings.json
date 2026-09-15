@@ -5,6 +5,10 @@
   "files.insertFinalNewline": false,
   "files.trimFinalNewlines": false,
   "cmake.configureOnOpen": false,
+  "platformio-ide.useBuiltinPIOCore": true,
+  "terminal.integrated.env.linux": {
+    "PATH": "/home/chad/.platformio/penv/bin:${env:PATH}"
+  },
   "[cpp]": {
     "editor.defaultFormatter": "trunk.io"
   },

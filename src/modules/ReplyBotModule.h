@@ -4,6 +4,9 @@
 #include "SinglePortModule.h"
 #include "mesh/generated/meshtastic/mesh.pb.h"
 
+#include <cstddef>
+#include <cstdint>
+
 class ReplyBotModule : public SinglePortModule
 {
   public:
@@ -13,7 +16,6 @@ class ReplyBotModule : public SinglePortModule
     ProcessMessage handleReceived(const meshtastic_MeshPacket &mp) override;
 
   protected:
-    bool isCommand(const char *msg) const;
-    void sendDm(const meshtastic_MeshPacket &rx, const char *text);
+    void sendReply(const meshtastic_MeshPacket &rx, const uint8_t *text, size_t textLength);
 };
 #endif // MESHTASTIC_EXCLUDE_REPLYBOT
