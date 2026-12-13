@@ -1,5 +1,6 @@
 #include "TestUtil.h"
 #include "modules/EchoReply.h"
+#include <Arduino.h>
 
 #include <cstring>
 #include <unity.h>

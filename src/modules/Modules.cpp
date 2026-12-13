@@ -7,6 +7,9 @@
 #if !MESHTASTIC_EXCLUDE_REPLYBOT
 #include "ReplyBotModule.h"
 #endif
+#ifdef POSITION_DM_DEST
+#include "PositionDmModule.h"
+#endif
 #if !MESHTASTIC_EXCLUDE_PKI
 #include "KeyVerificationModule.h"
 #endif
@@ -119,6 +122,9 @@ void setupModules()
     statusLEDModule = new StatusLEDModule();
 #if !MESHTASTIC_EXCLUDE_REPLYBOT
     new ReplyBotModule();
+#endif
+#ifdef POSITION_DM_DEST
+    new PositionDmModule();
 #endif
 #if !MESHTASTIC_EXCLUDE_ADMIN
     adminModule = new AdminModule();
