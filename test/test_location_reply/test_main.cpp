@@ -58,7 +58,9 @@ void test_trigger()
     TEST_ASSERT_TRUE(m("loc d068"));
     TEST_ASSERT_FALSE(m("loc mel"));
     TEST_ASSERT_FALSE(m("loc com1 please"));
-    TEST_ASSERT_FALSE(m("LOC"));
+    TEST_ASSERT_TRUE(m("LOC"));
+    TEST_ASSERT_TRUE(m("lOc COM1"));
+    TEST_ASSERT_TRUE(m("gPs"));
     TEST_ASSERT_TRUE(m("gps"));
     TEST_ASSERT_TRUE(m("Gps com1"));
     TEST_ASSERT_TRUE(m("GPS d068"));

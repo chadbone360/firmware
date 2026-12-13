@@ -24,10 +24,12 @@ inline bool build(const uint8_t *input, size_t inputLength, uint8_t *output, siz
         return false;
     }
 
-    const bool hasLowercaseTrigger = std::memcmp(input, command, commandLength) == 0;
-    const bool hasCapitalizedTrigger = input[0] == 'E' && std::memcmp(input + 1, command + 1, commandLength - 1) == 0;
-    if (!hasLowercaseTrigger && !hasCapitalizedTrigger) {
-        return false;
+    // Any case: echo, Echo, ECHO, eChO.
+    for (size_t i = 0; i < commandLength; ++i) {
+        const uint8_t c = input[i] >= 'A' && input[i] <= 'Z' ? input[i] + ('a' - 'A') : input[i];
+        if (c != static_cast<uint8_t>(command[i])) {
+            return false;
+        }
     }
 
     if (inputLength > commandLength && !isWhitespace(input[commandLength])) {

@@ -46,8 +46,8 @@ void test_removes_separator_whitespace()
 
 void test_requires_supported_standalone_first_word()
 {
-    assertIgnored("ECHO hello");
-    assertIgnored("eChO hello");
+    assertReply("ECHO hello", "received = hello");
+    assertReply("eChO hello", "received = hello");
     assertIgnored("echoes hello");
     assertIgnored("Echoes hello");
     assertIgnored("please echo hello");
