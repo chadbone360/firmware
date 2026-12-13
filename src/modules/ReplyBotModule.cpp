@@ -12,15 +12,54 @@
 #include "LocationReply.h"
 #include "PowerStatus.h"
 #include "RTC.h"
+#include "gps/GPS.h"
 
 #include <cstdio>
+
+static bool isPrivateChannel(ChannelIndex index)
+{
+    return channels.getByIndex(index).settings.psk.size > 1;
+}
+
+// Family: a favorite, anyone asking on a private channel (FamBam: having its key is the proof), or a DM from a node
+// last heard on a private channel. A new family radio needs no reflash and no favorite.
+static bool isFamily(const meshtastic_MeshPacket &mp)
+{
+    if (!mp.pki_encrypted && isPrivateChannel(mp.channel)) {
+        return true;
+    }
+    const meshtastic_NodeInfoLite *node = nodeDB->getMeshNode(mp.from);
+    return node && (node->is_favorite || isPrivateChannel(node->channel));
+}
+
+// The firmware clears its own position when the GPS loses lock; this keeps the last locked fix for "Last fix ...".
+static meshtastic_Position lastLocked = meshtastic_Position_init_default;
+static uint32_t lastLockedMs = 0;
 #endif
 
 #include <cstring>
 
 ReplyBotModule::ReplyBotModule() : SinglePortModule("replybot", meshtastic_PortNum_TEXT_MESSAGE_APP) {}
 
-void ReplyBotModule::setup() {}
+void ReplyBotModule::setup()
+{
+#if LOCATION_ECHO
+    if (gps) {
+        gpsObserver.observe(&gps->newStatus);
+    }
+#endif
+}
+
+#if LOCATION_ECHO
+int ReplyBotModule::onGPSChanged(const meshtastic::GPSStatus *status)
+{
+    if (status->getHasLock() && gps && (gps->p.latitude_i != 0 || gps->p.longitude_i != 0)) {
+        lastLocked = gps->p;
+        lastLockedMs = millis();
+    }
+    return 0;
+}
+#endif
 
 bool ReplyBotModule::wantPacket(const meshtastic_MeshPacket *p)
 {
@@ -64,32 +103,43 @@ bool ReplyBotModule::answerLocation(const meshtastic_MeshPacket &mp)
     }
 
     // Never on LongFast or any channel with a well-known key (0 or 1 byte PSK): that would broadcast where we are.
-    const bool privateChannel = channels.getByIndex(mp.channel).settings.psk.size > 1;
-    if (!mp.pki_encrypted && !privateChannel) {
+    if (!mp.pki_encrypted && !isPrivateChannel(mp.channel)) {
         LOG_INFO("Location echo: ignored on non-private channel %u", mp.channel);
         return true;
     }
+    if (!isFamily(mp)) {
+        LOG_INFO("Location echo: 0x%08x is not family (favorite or heard on a private channel), ignored", mp.from);
+        return true;
+    }
+
+    // Lock lost since the last fix: localPosition has been cleared, so use the copy kept by onGPSChanged.
+    const bool useLastLocked = localPosition.latitude_i == 0 && localPosition.longitude_i == 0 && lastLockedMs;
+    const meshtastic_Position &pos = useLastLocked ? lastLocked : localPosition;
 
     LocationReply::Fix fix;
-    fix.hasPosition = localPosition.latitude_i != 0 || localPosition.longitude_i != 0;
-    fix.latitudeI = localPosition.latitude_i;
-    fix.longitudeI = localPosition.longitude_i;
-    fix.hasAltitude = localPosition.has_altitude;
-    fix.altitude = localPosition.altitude;
+    fix.hasPosition = pos.latitude_i != 0 || pos.longitude_i != 0;
+    fix.latitudeI = pos.latitude_i;
+    fix.longitudeI = pos.longitude_i;
+    fix.hasAltitude = pos.has_altitude;
+    fix.altitude = pos.altitude;
     fix.hasGps = gpsStatus && gpsStatus->getIsConnected();
     fix.hasLock = gpsStatus && gpsStatus->getHasLock();
-    fix.fixType = localPosition.fix_type;
-    fix.satsInView = gpsStatus ? gpsStatus->getNumSatellites() : localPosition.sats_in_view;
-    fix.hdop = localPosition.HDOP;
-    const uint32_t stamp = localPosition.timestamp ? localPosition.timestamp : localPosition.time;
+    fix.fixType = pos.fix_type;
+    fix.satsInView = gpsStatus ? gpsStatus->getNumSatellites() : pos.sats_in_view;
+    fix.hdop = pos.HDOP;
+    const uint32_t stamp = pos.timestamp ? pos.timestamp : pos.time;
     const uint32_t now = getValidTime(RTCQualityDevice);
     fix.ageKnown = stamp && now && now >= stamp;
     fix.ageSecs = fix.ageKnown ? now - stamp : 0;
-    fix.hasSpeed = localPosition.has_ground_speed;
-    fix.speedKmh = localPosition.ground_speed;
-    fix.hasTrack = localPosition.has_ground_track;
-    fix.track = localPosition.ground_track;
-    switch (localPosition.location_source) {
+    if (useLastLocked) {
+        fix.ageKnown = true;
+        fix.ageSecs = (millis() - lastLockedMs) / 1000;
+    }
+    fix.hasSpeed = pos.has_ground_speed;
+    fix.speedKmh = pos.ground_speed;
+    fix.hasTrack = pos.has_ground_track;
+    fix.track = pos.ground_track;
+    switch (pos.location_source) {
     case meshtastic_Position_LocSource_LOC_MANUAL:
         fix.source = LocationReply::Source::Manual;
         break;

@@ -10,6 +10,10 @@
 #ifndef LOCATION_ECHO
 #define LOCATION_ECHO 0
 #endif
+#if LOCATION_ECHO
+#include "GPSStatus.h"
+#include "Observer.h"
+#endif
 
 class ReplyBotModule : public SinglePortModule
 {
@@ -23,6 +27,9 @@ class ReplyBotModule : public SinglePortModule
 #if LOCATION_ECHO
     /// True if the packet was a location request (answered or refused), so the echo check is skipped.
     bool answerLocation(const meshtastic_MeshPacket &mp);
+    int onGPSChanged(const meshtastic::GPSStatus *status);
+    CallbackObserver<ReplyBotModule, const meshtastic::GPSStatus *> gpsObserver =
+        CallbackObserver<ReplyBotModule, const meshtastic::GPSStatus *>(this, &ReplyBotModule::onGPSChanged);
 #endif
     void sendReply(const meshtastic_MeshPacket &rx, const uint8_t *text, size_t textLength);
 };

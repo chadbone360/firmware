@@ -1,6 +1,6 @@
 #pragma once
 
-// Location echo: "loc" (or "Loc"), alone or followed by this radio's short name or last four hex digits of its
+// Location echo: "loc", "Loc", "gps", "Gps" or "GPS", alone or followed by this radio's short name or last four hex digits of its
 // node number, gets back one text with where the radio is and how good its position is. Plain code with no
 // firmware dependencies, so it is unit tested natively (test/test_location_reply). ReplyBotModule fills a Fix
 // from localPosition, gpsStatus and powerStatus, and answers only on a private channel or by PKI DM.
@@ -64,14 +64,16 @@ inline bool equalsIgnoreCase(const uint8_t *a, size_t aLength, const char *b)
 /// a targeted request may use, compared without case.
 inline bool matches(const uint8_t *input, size_t inputLength, const char *shortName, const char *idHex)
 {
-    constexpr char command[] = "loc";
-    constexpr size_t commandLength = sizeof(command) - 1;
+    constexpr size_t commandLength = 3;
     if (!input || inputLength < commandLength) {
         return false;
     }
-    const bool lowercase = std::memcmp(input, command, commandLength) == 0;
-    const bool capitalized = input[0] == 'L' && std::memcmp(input + 1, command + 1, commandLength - 1) == 0;
-    if (!lowercase && !capitalized) {
+    static const char *const commands[] = {"loc", "Loc", "gps", "Gps", "GPS"}; // not "LOC", as echo ignores "ECHO"
+    bool command = false;
+    for (const char *c : commands) {
+        command = command || std::memcmp(input, c, commandLength) == 0;
+    }
+    if (!command) {
         return false;
     }
     if (inputLength > commandLength && !isWhitespace(input[commandLength])) {
