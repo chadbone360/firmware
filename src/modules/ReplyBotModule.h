@@ -7,6 +7,10 @@
 #include <cstddef>
 #include <cstdint>
 
+#ifndef LOCATION_ECHO
+#define LOCATION_ECHO 0
+#endif
+
 class ReplyBotModule : public SinglePortModule
 {
   public:
@@ -16,6 +20,10 @@ class ReplyBotModule : public SinglePortModule
     ProcessMessage handleReceived(const meshtastic_MeshPacket &mp) override;
 
   protected:
+#if LOCATION_ECHO
+    /// True if the packet was a location request (answered or refused), so the echo check is skipped.
+    bool answerLocation(const meshtastic_MeshPacket &mp);
+#endif
     void sendReply(const meshtastic_MeshPacket &rx, const uint8_t *text, size_t textLength);
 };
 #endif // MESHTASTIC_EXCLUDE_REPLYBOT
