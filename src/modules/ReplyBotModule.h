@@ -10,6 +10,14 @@
 #ifndef LOCATION_ECHO
 #define LOCATION_ECHO 0
 #endif
+#ifdef MQTT_TEST_DEST
+#ifndef MQTT_TEST_DEST_NAME
+#define MQTT_TEST_DEST_NAME "Gate"
+#endif
+#ifndef MQTT_TEST_MIN_SECS
+#define MQTT_TEST_MIN_SECS 30
+#endif
+#endif
 #if LOCATION_ECHO
 #include "GPSStatus.h"
 #include "Observer.h"
@@ -32,5 +40,11 @@ class ReplyBotModule : public SinglePortModule
         CallbackObserver<ReplyBotModule, const meshtastic::GPSStatus *>(this, &ReplyBotModule::onGPSChanged);
 #endif
     void sendReply(const meshtastic_MeshPacket &rx, const uint8_t *text, size_t textLength);
+#ifdef MQTT_TEST_DEST
+    /// True if the packet was an MQTT test request (answered or refused).
+    bool answerMqttTest(const meshtastic_MeshPacket &mp);
+    uint32_t lastMqttTestMs = 0;
+    bool mqttTestedBefore = false;
+#endif
 };
 #endif // MESHTASTIC_EXCLUDE_REPLYBOT

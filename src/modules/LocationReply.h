@@ -5,6 +5,8 @@
 // firmware dependencies, so it is unit tested natively (test/test_location_reply). ReplyBotModule fills a Fix
 // from localPosition, gpsStatus and powerStatus, and answers only on a private channel or by PKI DM.
 
+#include "CommandMatch.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -37,56 +39,12 @@ struct Fix {
     bool usb = false;
 };
 
-inline bool isWhitespace(uint8_t value)
-{
-    return value == ' ' || value == '\t' || value == '\r' || value == '\n' || value == '\f' || value == '\v';
-}
-
-inline uint8_t lower(uint8_t c)
-{
-    return (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c;
-}
-
-inline bool equalsIgnoreCase(const uint8_t *a, size_t aLength, const char *b)
-{
-    if (!b || std::strlen(b) != aLength) {
-        return false;
-    }
-    for (size_t i = 0; i < aLength; ++i) {
-        if (lower(a[i]) != lower(static_cast<uint8_t>(b[i]))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 /// True if this radio should answer. `shortName` and `idHex` (last four hex digits of the node number) are the names
 /// a targeted request may use, compared without case.
 inline bool matches(const uint8_t *input, size_t inputLength, const char *shortName, const char *idHex)
 {
-    constexpr size_t commandLength = 3;
-    if (!input || inputLength < commandLength) {
-        return false;
-    }
-    if (!equalsIgnoreCase(input, commandLength, "loc") && !equalsIgnoreCase(input, commandLength, "gps")) {
-        return false;
-    }
-    if (inputLength > commandLength && !isWhitespace(input[commandLength])) {
-        return false;
-    }
-
-    size_t start = commandLength;
-    while (start < inputLength && isWhitespace(input[start])) {
-        ++start;
-    }
-    size_t end = inputLength;
-    while (end > start && isWhitespace(input[end - 1])) {
-        --end;
-    }
-    if (start == end) {
-        return true; // plain "loc": every radio with location echo answers
-    }
-    return equalsIgnoreCase(input + start, end - start, shortName) || equalsIgnoreCase(input + start, end - start, idHex);
+    return CommandMatch::matches(input, inputLength, "loc", shortName, idHex) ||
+           CommandMatch::matches(input, inputLength, "gps", shortName, idHex);
 }
 
 /// "38.81234" from 1e-7 degrees, rounded to 5 decimals.
